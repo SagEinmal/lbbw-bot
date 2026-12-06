@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build stage: install all dependencies, compile TypeScript, drop dev deps ----
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 
 # Copy only the dependency manifests first, so the (slow) install layer is
@@ -14,7 +14,7 @@ COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 # ---- runtime stage: compiled code and production dependencies only ----
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 
 # HOST: Probot listens on "localhost" by default. Inside a container that is
 # unreachable from outside, so the published port would not work.
