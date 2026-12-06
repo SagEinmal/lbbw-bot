@@ -10,21 +10,43 @@ export function registerIssueHandler(probot: Probot): void {
       return;
     }
 
-    const greeting = issue.user
-      ? `Hello @${issue.user.login}, thanks for opening this issue!`
-      : "Hello, thanks for opening this issue!";
+    const greeting = issue.user ? `Hallo @${issue.user.login},` : "Hallo,";
 
     const message = [
+      "## 👋 Vielen Dank für dein Issue!",
+      "",
       greeting,
       "",
-      "Your issue has been registered. To help us process it efficiently, please make sure that it includes:",
+      "vielen Dank, dass du dieses Issue erstellt hast. Dein Anliegen wurde erfolgreich erfasst.",
       "",
-      "- A clear description of the problem or suggestion",
-      "- Steps to reproduce the problem, if applicable",
-      "- Expected and actual behavior",
-      "- Relevant logs, screenshots or error messages",
+      "### 📋 Informationen zur Bearbeitung",
       "",
-      "The bot has acknowledged your issue. A maintainer will review it when possible.",
+      "Damit dein Anliegen möglichst effizient bearbeitet werden kann, stelle bitte sicher, dass folgende Informationen enthalten sind:",
+      "",
+      "- Eine verständliche Beschreibung des Problems oder Verbesserungsvorschlags",
+      "- Schritte zur Reproduktion des Problems, sofern relevant",
+      "- Das erwartete und tatsächliche Verhalten",
+      "- Relevante Logs, Screenshots oder Fehlermeldungen",
+      "- Informationen zur verwendeten Umgebung oder Softwareversion, sofern relevant",
+      "",
+      "Bitte achte darauf, keine vertraulichen Informationen oder Zugangsdaten zu veröffentlichen.",
+      "",
+      "### 🤖 Verfügbare Bot-Befehle",
+      "",
+      "| Befehl | Beschreibung |",
+      "| --- | --- |",
+      "| `/help` | Zeigt alle verfügbaren Befehle an |",
+      "| `/ack` | Bestätigt den Eingang deines Kommentars |",
+      "| `/status` | Zeigt aktuelle Informationen zu diesem Issue an |",
+      "",
+      "Schreibe den gewünschten Befehl einfach als Kommentar in dieses Issue.",
+      "",
+      "### 🔎 Wie geht es weiter?",
+      "",
+      "Der Bot hat den Eingang deines Issues bestätigt. Die weitere Prüfung und Bearbeitung erfolgt durch die zuständigen Maintainer.",
+      "",
+      "---",
+      "*Diese Nachricht wurde automatisch vom GitHub Issue Bot erstellt.*",
     ].join("\n");
 
     const result = await postCommentOnce(
