@@ -134,23 +134,10 @@ describe("Pull request handler", () => {
   });
 
   describe("error handling", () => {
-    it("treats a 422 as handled: warns, does not throw, does not log an error", async () => {
-      request.mockRejectedValue(
-        githubError(422, "Unprocessable Entity: Can not approve your own pull request"),
-      );
-
-      await expect(deliver()).resolves.toBeUndefined();
-
-      expect(probot.log.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ pullRequestNumber: 7, status: 422 }),
-        expect.any(String),
-      );
-      expect(probot.log.error).not.toHaveBeenCalled();
-    });
-
     it.each([
       [500, "Internal Server Error"],
       [403, "Resource not accessible by integration"],
+      [422, "Unprocessable Entity"],
     ])("logs and rethrows a %i so the delivery is marked as failed", async (status, message) => {
       const error = githubError(status, message);
       request.mockRejectedValue(error);
@@ -162,6 +149,16 @@ describe("Pull request handler", () => {
         expect.objectContaining({ pullRequestNumber: 7, status }),
         expect.any(String),
       );
+    });
+
+    it("rethrows a 422 when fetching existing reviews fails", async () => {
+      const error = githubError(422, "Unprocessable Entity");
+      paginate.mockRejectedValue(error);
+
+      await expect(deliver()).rejects.toBe(error);
+
+      expect(request).not.toHaveBeenCalled();
+      expect(probot.log.error).toHaveBeenCalledOnce();
     });
 
     it("rethrows errors without a status, such as network failures", async () => {

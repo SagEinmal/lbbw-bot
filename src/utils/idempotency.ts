@@ -3,14 +3,14 @@ import type { Context } from "probot";
 type Octokit = Context["octokit"];
 
 /**
- * Hidden HTML comments. GitHub does not render them, so users never see them,
- * but the bot can recognise its own earlier output. This is how the bot knows
- * "I already answered this" without a database.
+ * HTML comments that are hidden in rendered GitHub Markdown.
+ * The markers help identify previously posted comments and reviews
+ * without requiring a separate database.
  */
 export const MARKERS = {
   issueWelcome: "<!-- github-issue-bot:issue-welcome -->",
   approval: "<!-- github-issue-bot:approval -->",
-  // One marker per command comment, so every command is answered exactly once.
+  // One marker per command comment to prevent duplicate replies.
   commentReply: (commentId: number): string => `<!-- github-issue-bot:reply:${commentId} -->`,
 } as const;
 
@@ -30,8 +30,9 @@ interface Authored {
 
 /**
  * True if the item was written by a bot account AND contains the marker.
- * The bot check matters: otherwise any user could paste the marker into their
- * own comment and silence the bot.
+ * This prevents human-authored comments from suppressing bot responses.
+ *
+ * Limitation: the check does not distinguish between individual bot accounts.
  */
 export function hasBotMarker(item: Authored, marker: string): boolean {
   return item.user?.type === "Bot" && (item.body ?? "").includes(marker);
@@ -49,9 +50,9 @@ const inFlight = new Map<string, Promise<OnceResult>>();
  * gets "duplicate". If that task fails, the waiting caller fails too, so its
  * delivery is marked as failed and can be redelivered.
  *
- * Scope: one process. With several bot instances behind a load balancer this
- * is not sufficient; the marker check still catches every duplicate that
- * arrives later, which is the normal case.
+ * Scope: one process. Multiple bot instances require distributed locking
+ * to prevent concurrent duplicates. Existing markers help detect later
+ * redeliveries as long as the original comments or reviews remain available.
  */
 export async function runOnce(key: string, task: () => Promise<OnceResult>): Promise<OnceResult> {
   const running = inFlight.get(key);

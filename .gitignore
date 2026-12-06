@@ -1,8 +1,22 @@
+# Dependencies
 node_modules/
+
+# Build artifacts
 dist/
-.env
-*.pem
 coverage/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Private keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases
 *.db
 *.db-shm
 *.db-wal
