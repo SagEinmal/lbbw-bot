@@ -1,10 +1,85 @@
 # GitHub Issue Bot
 
+English | [Deutsch](README.de.md)
+
 A GitHub App built with TypeScript and Probot that automates issue acknowledgments, issue comment commands, and pull request approvals.
 
 The project demonstrates the development, testing, containerization, and automated delivery of an event-driven GitHub integration.
 
 It focuses on maintainability, reliability, security, and reproducible builds.
+
+## Quick Start
+
+The bot acknowledges new issues, responds to `/help`, `/ack`, and `/status`, and automatically approves eligible pull requests.
+
+### 1. Prepare GitHub
+
+Create a GitHub App, install it on a test repository, and configure its webhook secret and private key. Grant Issues and Pull requests read/write access and Metadata read access. Subscribe to Issues, Issue comment, and Pull request events. For local testing, use a [Smee](https://smee.io) channel as the webhook URL. See [GitHub App Setup](#github-app-setup).
+
+### 2. Configure
+
+```powershell
+git clone https://github.com/SagEinmal/lbbw-bot.git
+cd lbbw-bot
+Copy-Item .env.example .env
+```
+
+Set the following values in `.env`:
+
+```dotenv
+APP_ID=your-app-id
+WEBHOOK_SECRET=your-webhook-secret
+PRIVATE_KEY_PATH=./private-key.pem
+WEBHOOK_PROXY_URL=https://smee.io/your-channel
+```
+
+Never commit credentials. The proxy URL is optional when using a directly accessible webhook endpoint.
+
+### 3. Run with Docker
+
+```powershell
+docker pull ghcr.io/sageinmal/lbbw-bot:latest
+docker run -d `
+  --name github-issue-bot `
+  -p 3000:3000 `
+  --env-file .env `
+  -e PRIVATE_KEY_PATH=/run/secrets/private-key.pem `
+  -v "C:/path/to/private-key.pem:/run/secrets/private-key.pem:ro" `
+  ghcr.io/sageinmal/lbbw-bot:latest
+```
+
+Replace the private key path. If the package is private, authenticate to GHCR first (see [Registry Authentication](#registry-authentication)).
+
+### 4. Verify
+
+```powershell
+Invoke-RestMethod http://localhost:3000/ping
+docker logs -f github-issue-bot
+```
+
+Expect `PONG`. In the test repository, open an issue, try the three commands, and open a non-draft pull request as a human user. Verify the corresponding comments and automated approval. Automated approvals are not human code reviews.
+
+### 5. Develop and validate
+
+With Node.js 24 and npm installed:
+
+```bash
+npm ci --include=dev
+npm run dev
+```
+
+Run the quality checks in a separate terminal:
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm audit --omit=dev --audit-level=high
+```
+
+The project has 58 unit tests. CI builds the image once, smoke-tests and scans it, then publishes the validated image on eligible events. Trivy blocks critical vulnerabilities with available fixes, not all vulnerabilities. See [CI/CD Pipeline](#cicd-pipeline) and [Known Limitations](#known-limitations).
 
 ## Features
 
@@ -884,6 +959,8 @@ lbbw-bot/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
+├── docs/
+│   └── TESTS.md
 ├── src/
 │   ├── handlers/
 │   │   ├── issue-handler.ts
@@ -914,6 +991,7 @@ lbbw-bot/
 ├── package-lock.json
 ├── package.json
 ├── README.md
+├── README.de.md
 ├── tsconfig.json
 └── tsconfig.typecheck.json
 ```
