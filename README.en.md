@@ -79,7 +79,7 @@ npm run build
 npm audit --omit=dev --audit-level=high
 ```
 
-The project has 58 unit tests. CI builds the image once, smoke-tests and scans it, then publishes the validated image on eligible events. Trivy blocks critical vulnerabilities with available fixes, not all vulnerabilities. See [CI/CD Pipeline](#cicd-pipeline) and [Known Limitations](#known-limitations).
+The project has 73 unit tests. CI builds the image once, smoke-tests and scans it, then publishes the validated image on eligible events. Trivy blocks critical vulnerabilities with available fixes, not all vulnerabilities. See [CI/CD Pipeline](#cicd-pipeline) and [Known Limitations](#known-limitations).
 
 ## Features
 
@@ -89,17 +89,31 @@ The project has 58 unit tests. CI builds the image once, smoke-tests and scans i
 - Provides guidance on submitting useful and complete issue descriptions.
 - Detects and skips duplicate acknowledgment comments during webhook redelivery.
 
+### User-facing communication
+
+The bot provides structured messages in German:
+
+- **Issue creation:** Personal greeting, acknowledgment, guidance on describing and reproducing problems, and an overview of available commands.
+- **Help:** Overview of all supported commands and usage instructions.
+- **Comment acknowledgment:** Automated acknowledgment without evaluating the comment's content.
+- **Issue status:** Structured presentation of available issue metadata, including assignees and labels.
+- **Pull request approval:** Transparent explanation of the evaluated approval conditions and a checklist of recommended quality and security checks.
+
+Automated messages are explicitly identified as such. Internal logging remains in English.
+
 ### Interactive Issue Commands
 
 The bot responds to the following commands in issue comments:
 
-| Command   | Description                                                 |
-| --------- | ----------------------------------------------------------- |
-| `/help`   | Displays all available commands.                            |
-| `/ack`    | Acknowledges the user's comment.                            |
-| `/status` | Displays the issue title, state, creation date, and author. |
+| Command   | Description                                                                                                 |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `/help`   | Displays all available commands and instructions on how to use them.                                        |
+| `/ack`    | Acknowledges the user's comment and references the associated issue.                                        |
+| `/status` | Displays the issue number, title, state, author, creation and last update timestamps, assignees and labels. |
 
-Commands are case-insensitive. Bot-generated comments, pull request comments, and unsupported commands are ignored.
+All user-facing bot messages are written in German. Commands remain language-independent and case-insensitive.
+
+The status information reflects the data available in the received GitHub webhook event. No additional API requests are required to display it.
 
 ### Automated Pull Request Approval
 
@@ -411,16 +425,16 @@ Unit tests are implemented using Vitest.
 
 GitHub API interactions are mocked to allow deterministic testing without requiring GitHub credentials or a network connection to GitHub.
 
-The verified test suite consists of 58 tests across five test files.
+The verified test suite consists of 73 tests across five test files.
 
-| Test Suite            | Number of Tests |
-| --------------------- | --------------: |
-| Issue Handler         |               7 |
-| Issue Comment Handler |              15 |
-| Pull Request Handler  |              20 |
-| Idempotency           |               9 |
-| HTTP Error Handling   |               7 |
-| **Total**             |          **58** |
+| Test area             | Number |
+| --------------------- | -----: |
+| Issue Handler         |      9 |
+| Issue Comment Handler |     25 |
+| Pull Request Handler  |     23 |
+| Idempotency           |      9 |
+| HTTP Error            |      7 |
+| **Total**             | **73** |
 
 Run all tests:
 
@@ -451,6 +465,16 @@ These checks validate:
 - Known security vulnerabilities in production dependencies.
 
 The same quality checks are integrated into the CI pipeline.
+
+### Cross-platform line endings
+
+The project uses consistent LF line endings to ensure a consistent development environment across Windows, Linux, and Docker containers.
+
+- `.gitattributes` defines repository-wide line-ending rules.
+- `.prettierrc.json` enforces LF during code formatting.
+- Windows-specific batch scripts continue to use CRLF.
+
+This prevents platform-dependent formatting failures and unnecessary changes in Git diffs.
 
 ## Docker
 
@@ -959,8 +983,6 @@ lbbw-bot/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
-├── docs/
-│   └── TESTS.md
 ├── src/
 │   ├── handlers/
 │   │   ├── issue-handler.ts
@@ -984,6 +1006,7 @@ lbbw-bot/
 │       └── idempotency.test.ts
 ├── .dockerignore
 ├── .env.example
+├── .gitattributes
 ├── .gitignore
 ├── .prettierrc.json
 ├── Dockerfile

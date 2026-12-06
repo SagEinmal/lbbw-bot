@@ -75,7 +75,7 @@ npm run build
 npm audit --omit=dev --audit-level=high
 ```
 
-58 Unit Tests. Die CI baut das Image einmal, testet und scannt es und veröffentlicht das validierte Image bei geeigneten Events. Trivy blockiert kritische Schwachstellen mit verfügbarem Fix, nicht sämtliche Schwachstellen.
+73 Unit Tests. Die CI baut das Image einmal, testet und scannt es und veröffentlicht das validierte Image bei geeigneten Events. Trivy blockiert kritische Schwachstellen mit verfügbarem Fix, nicht sämtliche Schwachstellen.
 
 ## Funktionen
 
@@ -85,15 +85,29 @@ npm audit --omit=dev --audit-level=high
 - Gibt Hinweise für hilfreiche und vollständige Issue-Beschreibungen.
 - Erkennt bereits vorhandene Bestätigungen bei erneuter Webhook-Zustellung.
 
+### Benutzerkommunikation
+
+Der Bot stellt strukturierte, deutschsprachige Nachrichten bereit:
+
+- **Issue-Erstellung:** Persönliche Begrüßung, Eingangsbestätigung, Hinweise zur Fehlerbeschreibung und Reproduktion sowie eine Übersicht der verfügbaren Befehle.
+- **Hilfe:** Übersicht aller unterstützten Befehle mit Verwendungshinweisen.
+- **Kommentarbestätigung:** Automatische Eingangsbestätigung ohne inhaltliche Bewertung.
+- **Issue-Status:** Strukturierte Darstellung der verfügbaren Issue-Metadaten einschließlich Assignees und Labels.
+- **Pull-Request-Freigabe:** Transparente Darstellung der überprüften Freigabevoraussetzungen sowie eine Checkliste empfohlener weiterer Qualitäts- und Sicherheitsprüfungen.
+
+Automatische Nachrichten werden als solche gekennzeichnet. Die interne Protokollierung erfolgt weiterhin auf Englisch.
+
 ### Interaktive Issue-Befehle
 
-| Befehl | Beschreibung |
-| --- | --- |
-| `/help` | Zeigt verfügbare Befehle. |
-| `/ack` | Bestätigt den Kommentar. |
-| `/status` | Zeigt Titel, Status, Erstellungsdatum und Autor des Issues. |
+| Befehl    | Beschreibung                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------- |
+| `/help`   | Zeigt alle verfügbaren Befehle und Hinweise zu ihrer Verwendung an.                                      |
+| `/ack`    | Bestätigt den Eingang des Kommentars und verweist auf das zugehörige Issue.                              |
+| `/status` | Zeigt Issue-Nummer, Titel, Status, Autor, Erstellungs- und Aktualisierungsdatum, Assignees sowie Labels. |
 
-Groß- und Kleinschreibung spielen keine Rolle. Bot-Kommentare, Pull-Request-Kommentare und unbekannte Befehle werden ignoriert.
+Alle benutzerseitigen Bot-Nachrichten werden auf Deutsch ausgegeben. Die Befehle bleiben sprachunabhängig und unterscheiden nicht zwischen Groß- und Kleinschreibung.
+
+Die Statusinformationen entsprechen dem Stand des empfangenen GitHub-Webhook-Events. Für ihre Anzeige sind keine zusätzlichen API-Abfragen erforderlich.
 
 ### Automatische Pull-Request-Freigabe
 
@@ -131,15 +145,15 @@ flowchart TD
 
 ### Anwendungskomponenten
 
-| Komponente | Aufgabe |
-| --- | --- |
-| `index.ts` | Einstiegspunkt und Serverinitialisierung |
-| `app.ts` | Registrierung der Event Handler |
-| `issue-handler.ts` | Verarbeitung neuer Issues |
-| `issue-comment-handler.ts` | Verarbeitung von Kommentarbefehlen |
-| `pull-request-handler.ts` | Verarbeitung von Pull-Request-Freigaben |
-| `idempotency.ts` | Hilfsfunktionen gegen doppelte Verarbeitung |
-| `http-error.ts` | Hilfsfunktionen für HTTP-Fehler |
+| Komponente                 | Aufgabe                                     |
+| -------------------------- | ------------------------------------------- |
+| `index.ts`                 | Einstiegspunkt und Serverinitialisierung    |
+| `app.ts`                   | Registrierung der Event Handler             |
+| `issue-handler.ts`         | Verarbeitung neuer Issues                   |
+| `issue-comment-handler.ts` | Verarbeitung von Kommentarbefehlen          |
+| `pull-request-handler.ts`  | Verarbeitung von Pull-Request-Freigaben     |
+| `idempotency.ts`           | Hilfsfunktionen gegen doppelte Verarbeitung |
+| `http-error.ts`            | Hilfsfunktionen für HTTP-Fehler             |
 
 ### Designprinzipien
 
@@ -151,18 +165,18 @@ flowchart TD
 
 ## Technologie-Stack
 
-| Technologie | Zweck |
-| --- | --- |
-| TypeScript | Typsichere Entwicklung |
-| Node.js | Laufzeitumgebung |
-| Probot | GitHub-App-Framework und Webhook-Verarbeitung |
-| Vitest | Unit Tests |
-| ESLint | Statische Codeanalyse |
-| Prettier | Einheitliche Formatierung |
-| Docker | Containerisierung |
-| GitHub Actions | Continuous Integration und Delivery |
-| Trivy | Schwachstellenscan für Container |
-| GitHub Container Registry | Verteilung von Container-Images |
+| Technologie               | Zweck                                         |
+| ------------------------- | --------------------------------------------- |
+| TypeScript                | Typsichere Entwicklung                        |
+| Node.js                   | Laufzeitumgebung                              |
+| Probot                    | GitHub-App-Framework und Webhook-Verarbeitung |
+| Vitest                    | Unit Tests                                    |
+| ESLint                    | Statische Codeanalyse                         |
+| Prettier                  | Einheitliche Formatierung                     |
+| Docker                    | Containerisierung                             |
+| GitHub Actions            | Continuous Integration und Delivery           |
+| Trivy                     | Schwachstellenscan für Container              |
+| GitHub Container Registry | Verteilung von Container-Images               |
 
 ## Voraussetzungen
 
@@ -181,10 +195,10 @@ Einen eindeutigen Namen wählen, die Repository-URL als Homepage URL eintragen, 
 
 ### 2. Repository-Berechtigungen konfigurieren
 
-| Berechtigung | Zugriff | Zweck |
-| --- | --- | --- |
-| Metadata | Read-only | Repository-Metadaten |
-| Issues | Read and write | Issues lesen und Kommentare erstellen |
+| Berechtigung  | Zugriff        | Zweck                                       |
+| ------------- | -------------- | ------------------------------------------- |
+| Metadata      | Read-only      | Repository-Metadaten                        |
+| Issues        | Read and write | Issues lesen und Kommentare erstellen       |
 | Pull requests | Read and write | Pull Requests lesen und Freigaben erstellen |
 
 Weitere Repository-Berechtigungen sind für die implementierten Funktionen nicht erforderlich.
@@ -221,18 +235,18 @@ cp .env.example .env
 
 ### Umgebungsvariablen
 
-| Variable | Erforderlich | Standard | Beschreibung |
-| --- | --- | --- | --- |
-| `APP_ID` | Ja | — | GitHub App ID |
-| `WEBHOOK_SECRET` | Ja | — | Validierung eingehender Webhooks |
-| `PRIVATE_KEY_PATH` | Bedingt | — | Pfad zum privaten Schlüssel |
-| `PRIVATE_KEY` | Bedingt | — | Direkt übergebener privater Schlüssel |
-| `PORT` | Nein | `3000` | Serverport |
-| `LOG_LEVEL` | Nein | `info` | Logging-Level |
-| `WEBHOOK_PROXY_URL` | Nein | — | Webhook-Proxy für lokale Entwicklung |
-| `NODE_ENV` | Nein | — | Anwendungsumgebung |
-| `HOST` | Nein | — | Bind-Adresse des Servers |
-| `LOG_FORMAT` | Nein | — | Logging-Format |
+| Variable            | Erforderlich | Standard | Beschreibung                          |
+| ------------------- | ------------ | -------- | ------------------------------------- |
+| `APP_ID`            | Ja           | —        | GitHub App ID                         |
+| `WEBHOOK_SECRET`    | Ja           | —        | Validierung eingehender Webhooks      |
+| `PRIVATE_KEY_PATH`  | Bedingt      | —        | Pfad zum privaten Schlüssel           |
+| `PRIVATE_KEY`       | Bedingt      | —        | Direkt übergebener privater Schlüssel |
+| `PORT`              | Nein         | `3000`   | Serverport                            |
+| `LOG_LEVEL`         | Nein         | `info`   | Logging-Level                         |
+| `WEBHOOK_PROXY_URL` | Nein         | —        | Webhook-Proxy für lokale Entwicklung  |
+| `NODE_ENV`          | Nein         | —        | Anwendungsumgebung                    |
+| `HOST`              | Nein         | —        | Bind-Adresse des Servers              |
+| `LOG_FORMAT`        | Nein         | —        | Logging-Format                        |
 
 Entweder `PRIVATE_KEY_PATH` oder `PRIVATE_KEY` angeben. Eine Schlüsseldatei wird für lokale Entwicklung und Docker empfohlen. Das Docker-Image setzt standardmäßig `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT=3000` und `LOG_FORMAT=json`.
 
@@ -328,30 +342,30 @@ Automatisierte Tests und statische Analyse verbessern Zuverlässigkeit und Wartb
 
 ### Verfügbare npm-Skripte
 
-| Befehl | Beschreibung |
-| --- | --- |
-| `npm run dev` | Entwicklungsserver im Watch-Modus |
-| `npm run build` | TypeScript kompilieren |
-| `npm start` | Kompilierte Anwendung starten |
-| `npm test` | Alle Unit Tests ausführen |
-| `npm run test:watch` | Tests im Watch-Modus |
-| `npm run lint` | ESLint-Prüfung |
-| `npm run typecheck` | Typprüfung ohne Dateigenerierung |
-| `npm run format` | Formatierung mit Prettier |
+| Befehl                 | Beschreibung                        |
+| ---------------------- | ----------------------------------- |
+| `npm run dev`          | Entwicklungsserver im Watch-Modus   |
+| `npm run build`        | TypeScript kompilieren              |
+| `npm start`            | Kompilierte Anwendung starten       |
+| `npm test`             | Alle Unit Tests ausführen           |
+| `npm run test:watch`   | Tests im Watch-Modus                |
+| `npm run lint`         | ESLint-Prüfung                      |
+| `npm run typecheck`    | Typprüfung ohne Dateigenerierung    |
+| `npm run format`       | Formatierung mit Prettier           |
 | `npm run format:check` | Formatierung ohne Änderungen prüfen |
 
 ### Unit Tests
 
 Vitest verwendet gemockte GitHub-API-Interaktionen für deterministische Tests ohne GitHub-Zugangsdaten oder Netzwerkverbindung zu GitHub.
 
-| Testsuite | Anzahl |
-| --- | ---: |
-| Issue Handler | 7 |
-| Issue Comment Handler | 15 |
-| Pull Request Handler | 20 |
-| Idempotency | 9 |
-| HTTP Error Handling | 7 |
-| **Gesamt** | **58** |
+| Testbereich           | Anzahl |
+| --------------------- | -----: |
+| Issue Handler         |      9 |
+| Issue Comment Handler |     25 |
+| Pull Request Handler  |     23 |
+| Idempotency           |      9 |
+| HTTP Error            |      7 |
+| **Gesamt**            | **73** |
 
 ```bash
 npm test
@@ -369,6 +383,16 @@ npm audit --omit=dev --audit-level=high
 ```
 
 Die Prüfungen umfassen Formatierung, Linting, Typkorrektheit, Anwendungsverhalten, Kompilierung und bekannte Schwachstellen in Produktionsabhängigkeiten. Dieselben Prüfungen sind in CI integriert.
+
+### Plattformübergreifende Zeilenenden
+
+Das Projekt verwendet einheitliche LF-Zeilenenden, um eine konsistente Entwicklungsumgebung unter Windows, Linux und in Docker-Containern sicherzustellen.
+
+- `.gitattributes` definiert die repositoryweiten Regeln für Zeilenenden.
+- `.prettierrc.json` erzwingt LF bei der Codeformatierung.
+- Windows-spezifische Batch-Skripte verwenden weiterhin CRLF.
+
+Dadurch werden plattformabhängige Formatierungsfehler und unnötige Änderungen in Git-Diffs vermieden.
 
 ## Docker
 
@@ -439,13 +463,13 @@ docker rm github-issue-bot
 
 ### Healthcheck
 
-| Parameter | Wert |
-| --- | --- |
-| Endpunkt | `/ping` |
-| Intervall | 30 Sekunden |
-| Timeout | 5 Sekunden |
-| Startperiode | 10 Sekunden |
-| Wiederholungen | 3 |
+| Parameter      | Wert        |
+| -------------- | ----------- |
+| Endpunkt       | `/ping`     |
+| Intervall      | 30 Sekunden |
+| Timeout        | 5 Sekunden  |
+| Startperiode   | 10 Sekunden |
+| Wiederholungen | 3           |
 
 Der Healthcheck nutzt Node.js `fetch` ohne zusätzliche Abhängigkeit wie `curl`. Er prüft die Erreichbarkeit der Anwendung, nicht GitHub-API-Konnektivität oder Zugangsdaten.
 
@@ -459,11 +483,11 @@ Image-Repository: `ghcr.io/sageinmal/lbbw-bot`.
 
 ### Image-Tags
 
-| Tag | Beschreibung |
-| --- | --- |
-| `latest` | Letzter erfolgreich veröffentlichter Build des Default-Branches |
-| `sha-<commit>` | Image zu einem bestimmten Git-Commit |
-| Semantische Version | Versioniertes Image aus passenden Git-Versionstags |
+| Tag                 | Beschreibung                                                    |
+| ------------------- | --------------------------------------------------------------- |
+| `latest`            | Letzter erfolgreich veröffentlichter Build des Default-Branches |
+| `sha-<commit>`      | Image zu einem bestimmten Git-Commit                            |
+| Semantische Version | Versioniertes Image aus passenden Git-Versionstags              |
 
 Commit-basierte Tags verbessern die Nachvollziehbarkeit.
 
@@ -503,11 +527,11 @@ GitHub Actions automatisiert Qualitätsprüfungen, Tests, Container-Builds, Sich
 
 ### Workflow-Trigger
 
-| Event | Qualität | Docker-Build | Smoke Tests | Scan | Veröffentlichung |
-| --- | --- | --- | --- | --- | --- |
-| Pull Request | Ja | Ja | Ja | Ja | Nein |
-| Push auf `main` | Ja | Ja | Ja | Ja | Ja |
-| Push eines `v*`-Tags | Ja | Ja | Ja | Ja | Ja |
+| Event                | Qualität | Docker-Build | Smoke Tests | Scan | Veröffentlichung |
+| -------------------- | -------- | ------------ | ----------- | ---- | ---------------- |
+| Pull Request         | Ja       | Ja           | Ja          | Ja   | Nein             |
+| Push auf `main`      | Ja       | Ja           | Ja          | Ja   | Ja               |
+| Push eines `v*`-Tags | Ja       | Ja           | Ja          | Ja   | Ja               |
 
 Ältere parallele Workflow-Ausführungen derselben Git-Referenz werden bei einem neuen Lauf abgebrochen.
 
@@ -563,11 +587,11 @@ Das Image wird nur einmal gebaut. Das getestete und gescannte Image wird ohne er
 
 ### Container Smoke Tests
 
-| Test | Erwartetes Ergebnis |
-| --- | --- |
-| Containerstart | Anwendung startet erfolgreich |
-| HTTP-Erreichbarkeit | `/ping` liefert `PONG` |
-| Graceful Shutdown | Exit-Code `0` nach SIGTERM |
+| Test                     | Erwartetes Ergebnis                       |
+| ------------------------ | ----------------------------------------- |
+| Containerstart           | Anwendung startet erfolgreich             |
+| HTTP-Erreichbarkeit      | `/ping` liefert `PONG`                    |
+| Graceful Shutdown        | Exit-Code `0` nach SIGTERM                |
 | Fehlendes Webhook Secret | Start verweigert, Exit-Code ungleich null |
 
 Ein temporärer RSA-Schlüssel und Testzugangsdaten werden erzeugt. Echte GitHub-App-Zugangsdaten sind nicht erforderlich.
@@ -584,11 +608,11 @@ Die Prüfung der Produktionsabhängigkeiten schlägt bei hohen oder kritischen S
 
 #### Trivy
 
-| Einstellung | Wert |
-| --- | --- |
-| Schweregrad | CRITICAL |
-| Schwachstellen ohne Fix ignorieren | Ja |
-| Exit-Code bei passenden Funden | 1 |
+| Einstellung                        | Wert     |
+| ---------------------------------- | -------- |
+| Schweregrad                        | CRITICAL |
+| Schwachstellen ohne Fix ignorieren | Ja       |
+| Exit-Code bei passenden Funden     | 1        |
 
 Kritische Schwachstellen mit verfügbarem Fix verhindern die Veröffentlichung. Die Prüfungen garantieren keine vollständige Schwachstellenfreiheit.
 
@@ -598,10 +622,10 @@ Veröffentlichung nach erfolgreichen Qualitätsprüfungen, Smoke Tests und Scans
 
 ### Pipeline-Berechtigungen
 
-| Berechtigung | Quality-Job | Docker-Job |
-| --- | --- | --- |
-| Repository contents | Read | Read |
-| Packages | Nicht erteilt | Write |
+| Berechtigung        | Quality-Job   | Docker-Job |
+| ------------------- | ------------- | ---------- |
+| Repository contents | Read          | Read       |
+| Packages            | Nicht erteilt | Write      |
 
 Standardmäßig gelten nur Leserechte für Repository-Inhalte. Der Docker-Job erhält zusätzliche Package-Schreibrechte.
 
@@ -696,14 +720,11 @@ Mögliche Erweiterungen sind das Pinnen von Docker-Basisimages auf Digests, SBOM
 
 ## Projektstruktur
 
-
 ```text
 lbbw-bot/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
-├── docs/
-│   └── TESTS.md
 ├── src/
 │   ├── handlers/
 │   │   ├── issue-handler.ts
@@ -727,6 +748,7 @@ lbbw-bot/
 │       └── idempotency.test.ts
 ├── .dockerignore
 ├── .env.example
+├── .gitattributes
 ├── .gitignore
 ├── .prettierrc.json
 ├── Dockerfile
@@ -741,14 +763,14 @@ lbbw-bot/
 
 ### Verzeichnisaufgaben
 
-| Verzeichnis | Aufgabe |
-| --- | --- |
-| `src/` | Anwendungsquellcode |
-| `src/handlers/` | GitHub-Webhook-Handler |
-| `src/utils/` | Gemeinsame Hilfsfunktionen |
-| `tests/handlers/` | Unit Tests für Event Handler |
-| `tests/helpers/` | Mocks und Testhilfsfunktionen |
-| `tests/utils/` | Unit Tests für Hilfsfunktionen |
-| `.github/workflows/` | CI/CD-Workflow-Definitionen |
+| Verzeichnis          | Aufgabe                        |
+| -------------------- | ------------------------------ |
+| `src/`               | Anwendungsquellcode            |
+| `src/handlers/`      | GitHub-Webhook-Handler         |
+| `src/utils/`         | Gemeinsame Hilfsfunktionen     |
+| `tests/handlers/`    | Unit Tests für Event Handler   |
+| `tests/helpers/`     | Mocks und Testhilfsfunktionen  |
+| `tests/utils/`       | Unit Tests für Hilfsfunktionen |
+| `.github/workflows/` | CI/CD-Workflow-Definitionen    |
 
 Generierte Dateien, installierte Abhängigkeiten, lokale Konfiguration und private Schlüssel werden bewusst nicht versioniert.

@@ -6,6 +6,7 @@ import { createProbotMock } from "../helpers/probot-mock.js";
 type IssueOverrides = {
   number?: number;
   pull_request?: { url: string };
+  user?: { login: string } | null;
 };
 
 describe("Issue handler", () => {
@@ -20,7 +21,7 @@ describe("Issue handler", () => {
           number: overrides.number ?? 42,
           title: "Test issue",
           pull_request: overrides.pull_request,
-          user: { login: "alice" },
+          user: overrides.user === undefined ? { login: "alice" } : overrides.user,
         },
         repository: { full_name: "test-owner/test-repo" },
       },
@@ -44,7 +45,7 @@ describe("Issue handler", () => {
     registerIssueHandler(probot);
   });
 
-  it("posts an acknowledgment for a newly opened issue", async () => {
+  it("posts a German acknowledgment for a newly opened issue", async () => {
     await deliver();
 
     expect(request).toHaveBeenCalledOnce();
@@ -52,9 +53,47 @@ describe("Issue handler", () => {
       "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
       expect.objectContaining({
         issue_number: 42,
-        body: expect.stringContaining("Hello @alice"),
+        body: expect.stringContaining("Hallo @alice,"),
       }),
     );
+  });
+
+  it("uses a generic greeting when the issue author is unavailable", async () => {
+    await deliver(undefined, { user: null });
+
+    expect(request).toHaveBeenCalledOnce();
+    expect(request).toHaveBeenCalledWith(
+      "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
+      expect.objectContaining({
+        issue_number: 42,
+        body: expect.stringContaining("Hallo,\n\n"),
+      }),
+    );
+
+    const body = request.mock.calls[0][1].body;
+
+    expect(body).not.toContain("@undefined");
+    expect(body).not.toContain("@null");
+  });
+
+  it("includes helpful instructions, available commands and a security notice", async () => {
+    await deliver();
+
+    expect(request).toHaveBeenCalledOnce();
+
+    const body = request.mock.calls[0][1].body;
+
+    expect(body).toContain("Vielen Dank für dein Issue!");
+    expect(body).toContain("Informationen zur Bearbeitung");
+    expect(body).toContain("Schritte zur Reproduktion");
+    expect(body).toContain("Softwareversion");
+    expect(body).toContain("`/help`");
+    expect(body).toContain("`/ack`");
+    expect(body).toContain("`/status`");
+    expect(body).toContain(
+      "keine vertraulichen Informationen oder Zugangsdaten zu veröffentlichen",
+    );
+    expect(body).toContain("Diese Nachricht wurde automatisch vom GitHub Issue Bot erstellt.");
   });
 
   it("ignores pull requests", async () => {
