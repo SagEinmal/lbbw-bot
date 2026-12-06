@@ -85,12 +85,79 @@ describe("Pull request handler", () => {
       );
     });
 
-    it("states in the review body that this is not a manual code review", async () => {
+    it("states in the German review body that this is not a manual code review", async () => {
       await deliver();
 
+      expect(request).toHaveBeenCalledOnce();
+
       const [, parameters] = request.mock.calls[0];
-      expect(parameters.body).toContain("automatically approved");
-      expect(parameters.body).toContain("does not represent a manual code review");
+
+      expect(parameters.body).toContain("Automatische Pull-Request-Freigabe");
+      expect(parameters.body).toContain(
+        "Dieser Pull Request wurde automatisch durch den GitHub Issue Bot freigegeben.",
+      );
+      expect(parameters.body).toContain(
+        "Es wurde keine inhaltliche Prüfung der Codeänderungen durchgeführt.",
+      );
+      expect(parameters.body).toContain(
+        "Die automatische Freigabe ersetzt weder eine manuelle Code-Review noch die erforderlichen CI- und Sicherheitsprüfungen.",
+      );
+      expect(parameters.body).toContain(
+        "Diese Freigabe wurde automatisch vom GitHub Issue Bot erstellt.",
+      );
+    });
+
+    it("includes the correct pull request number in the review body", async () => {
+      await deliver({ number: 123 });
+
+      expect(request).toHaveBeenCalledOnce();
+
+      const [, parameters] = request.mock.calls[0];
+
+      expect(parameters.pull_number).toBe(123);
+      expect(parameters.body).toContain("**Pull Request:** #123");
+    });
+
+    it("documents the conditions for automated approval", async () => {
+      await deliver();
+
+      expect(request).toHaveBeenCalledOnce();
+
+      const [, parameters] = request.mock.calls[0];
+
+      expect(parameters.body).toContain("Voraussetzungen für die automatische Freigabe");
+      expect(parameters.body).toContain("- [x] Informationen zum Autor sind vorhanden");
+      expect(parameters.body).toContain(
+        "- [x] Der Pull Request wurde nicht durch einen Bot erstellt",
+      );
+      expect(parameters.body).toContain(
+        "- [x] Der Pull Request befindet sich nicht im Entwurfsstatus",
+      );
+      expect(parameters.body).toContain(
+        "- [x] Es liegt keine bereits erkannte automatische Freigabe vor",
+      );
+    });
+
+    it("documents recommended checks without claiming they have been completed", async () => {
+      await deliver();
+
+      expect(request).toHaveBeenCalledOnce();
+
+      const [, parameters] = request.mock.calls[0];
+
+      expect(parameters.body).toContain("Empfohlene weitere Schritte");
+      expect(parameters.body).toContain(
+        "- [ ] Erfolgreichen Abschluss aller erforderlichen CI-Prüfungen sicherstellen",
+      );
+      expect(parameters.body).toContain(
+        "- [ ] Inhaltliche Code-Review durch einen zuständigen Maintainer durchführen lassen",
+      );
+      expect(parameters.body).toContain(
+        "- [ ] Relevante Tests und Sicherheitsanforderungen überprüfen",
+      );
+      expect(parameters.body).toContain(
+        "- [ ] Repository-spezifische Merge- und Freigaberichtlinien beachten",
+      );
     });
 
     it("hides a marker in the review body so it can recognise its own approval later", async () => {

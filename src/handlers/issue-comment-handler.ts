@@ -28,28 +28,90 @@ export function registerIssueCommentHandler(probot: Probot): void {
     switch (command) {
       case "/help":
         response = [
-          "## Available commands",
+          "## 🤖 Hilfe – GitHub Issue Bot",
           "",
-          "- `/help` - Show available commands",
-          "- `/ack` - Acknowledge your comment",
-          "- `/status` - Show issue information",
+          `Hallo @${comment.user.login},`,
+          "",
+          "ich unterstütze dich bei der Interaktion mit diesem Issue.",
+          "",
+          "### Verfügbare Befehle",
+          "",
+          "| Befehl | Beschreibung |",
+          "| --- | --- |",
+          "| `/help` | Zeigt diese Hilfe an |",
+          "| `/ack` | Bestätigt den Eingang deines Kommentars |",
+          "| `/status` | Zeigt aktuelle Informationen zu diesem Issue an |",
+          "",
+          "### Verwendung",
+          "",
+          "Schreibe den gewünschten Befehl einfach als Kommentar in dieses Issue.",
+          "",
+          "Die Groß- und Kleinschreibung spielt dabei keine Rolle.",
+          "",
+          "---",
+          "*Diese Nachricht wurde automatisch vom GitHub Issue Bot erstellt.*",
         ].join("\n");
         break;
 
       case "/ack":
-        response = `Thanks @${comment.user.login}! Your comment has been acknowledged.`;
-        break;
-
-      case "/status":
         response = [
-          "## Issue status",
+          "## ✅ Kommentar bestätigt",
           "",
-          `**Title:** ${issue.title}`,
-          `**State:** ${issue.state}`,
-          `**Created:** ${issue.created_at}`,
-          `**Author:** ${issue.user?.login ?? "Unknown"}`,
+          `Hallo @${comment.user.login},`,
+          "",
+          "dein Kommentar wurde erfolgreich empfangen und bestätigt.",
+          "",
+          `**Zugehöriges Issue:** #${issue.number}`,
+          "",
+          "Mit `/status` kannst du die aktuellen Informationen zu diesem Issue abrufen.",
+          "",
+          "---",
+          "*Diese Bestätigung erfolgt automatisch und stellt keine inhaltliche Prüfung dar.*",
         ].join("\n");
         break;
+
+      case "/status": {
+        const state = issue.state === "open" ? "🟢 Offen" : "🔴 Geschlossen";
+
+        const assignees =
+          issue.assignees
+            ?.filter((assignee) => assignee !== null)
+            .map((assignee) => `@${assignee.login}`)
+            .join(", ") || "Nicht zugewiesen";
+
+        const labels =
+          issue.labels?.map((label) => label.name).join(", ") || "Keine Labels vorhanden";
+
+        response = [
+          "## 📊 Aktueller Issue-Status",
+          "",
+          `Hallo @${comment.user.login},`,
+          "",
+          "hier findest du eine Übersicht der verfügbaren Informationen zu diesem Issue.",
+          "",
+          `### Issue #${issue.number}`,
+          "",
+          `**Titel:** ${issue.title}`,
+          "",
+          `**Status:** ${state}`,
+          "",
+          `**Erstellt von:** ${issue.user?.login ?? "Unbekannt"}`,
+          "",
+          `**Erstellt am:** ${issue.created_at}`,
+          "",
+          `**Zuletzt aktualisiert:** ${issue.updated_at ?? "Unbekannt"}`,
+          "",
+          `**Zugewiesen an:** ${assignees}`,
+          "",
+          `**Labels:** ${labels}`,
+          "",
+          "Mit `/help` kannst du weitere verfügbare Bot-Befehle anzeigen.",
+          "",
+          "---",
+          "*Die Informationen entsprechen dem Stand zum Zeitpunkt des empfangenen GitHub-Events.*",
+        ].join("\n");
+        break;
+      }
 
       default:
         return;
