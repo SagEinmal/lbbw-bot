@@ -2,15 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registerPullRequestHandler } from "../../src/handlers/pull-request-handler.js";
 import { createFakeGitHub } from "../helpers/fake-github.js";
 import { createProbotMock } from "../helpers/probot-mock.js";
+import type { ApprovalConfig } from "../../src/config.js";
 
 const REVIEWS_ROUTE = "POST /repos/{owner}/{repo}/pulls/{pull_number}/reviews";
+
+const DEFAULT_CONFIG: ApprovalConfig = {
+  autoApprove: true,
+  approveMode: "all",
+};
 
 type PullRequestEvent = "pull_request.opened" | "pull_request.ready_for_review";
 
 type PullRequestOverrides = {
   number?: number;
   draft?: boolean;
-  // `null` simulates a deleted ("ghost") author, for which GitHub sends no user.
+  authorAssociation?: string | undefined;
+  // `null` simulates a deleted ("ghost") author.
   user?: { login: string; type: string } | null;
 };
 
@@ -39,6 +46,8 @@ describe("Pull request handler", () => {
           number: overrides.number ?? 7,
           draft: overrides.draft ?? false,
           user: "user" in overrides ? overrides.user : { login: "alice", type: "User" },
+          author_association:
+            "authorAssociation" in overrides ? overrides.authorAssociation : "NONE",
         },
         repository: { full_name: "test-owner/test-repo" },
       },
@@ -66,7 +75,7 @@ describe("Pull request handler", () => {
     vi.mocked(probot.log.error).mockClear();
     vi.mocked(probot.log.info).mockClear();
 
-    registerPullRequestHandler(probot);
+    registerPullRequestHandler(probot, DEFAULT_CONFIG);
   });
 
   describe("approval", () => {
@@ -197,6 +206,131 @@ describe("Pull request handler", () => {
 
       expect(request).not.toHaveBeenCalled();
       expect(probot.log.warn).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("approval configuration", () => {
+    function configureApproval(config: Partial<ApprovalConfig>): void {
+      registerPullRequestHandler(probot, {
+        ...DEFAULT_CONFIG,
+        ...config,
+      });
+    }
+
+    describe("disabled automatic approvals", () => {
+      it.each<PullRequestEvent>(["pull_request.opened", "pull_request.ready_for_review"])(
+        "does not approve when disabled: %s",
+        async (event) => {
+          configureApproval({ autoApprove: false });
+
+          await deliver({}, event);
+
+          expect(request).not.toHaveBeenCalled();
+          expect(paginate).not.toHaveBeenCalled();
+          expect(probot.log.info).toHaveBeenCalledWith(
+            expect.objectContaining({ pullRequestNumber: 7 }),
+            "Automatic pull request approvals are disabled",
+          );
+        },
+      );
+    });
+
+    describe("trusted author mode", () => {
+      beforeEach(() => {
+        configureApproval({ approveMode: "trusted" });
+      });
+
+      it.each(["OWNER", "MEMBER", "COLLABORATOR"])(
+        "approves an author with association %s",
+        async (authorAssociation) => {
+          await deliver({ authorAssociation });
+
+          expect(request).toHaveBeenCalledOnce();
+          expect(request).toHaveBeenCalledWith(
+            REVIEWS_ROUTE,
+            expect.objectContaining({ event: "APPROVE" }),
+          );
+        },
+      );
+
+      it.each([
+        "CONTRIBUTOR",
+        "FIRST_TIME_CONTRIBUTOR",
+        "FIRST_TIMER",
+        "MANNEQUIN",
+        "NONE",
+        "UNKNOWN",
+        undefined,
+      ])("rejects an author with association %s", async (authorAssociation) => {
+        await deliver({ authorAssociation });
+
+        expect(request).not.toHaveBeenCalled();
+        expect(paginate).not.toHaveBeenCalled();
+
+        expect(probot.log.info).toHaveBeenCalledWith(
+          expect.objectContaining({
+            pullRequestNumber: 7,
+            authorAssociation,
+          }),
+          "Ignoring pull request from an untrusted author",
+        );
+      });
+
+      it("does not approve drafts from trusted authors", async () => {
+        await deliver({
+          draft: true,
+          authorAssociation: "OWNER",
+        });
+
+        expect(request).not.toHaveBeenCalled();
+        expect(paginate).not.toHaveBeenCalled();
+      });
+
+      it("does not approve bots with a trusted association", async () => {
+        await deliver({
+          authorAssociation: "MEMBER",
+          user: { login: "example[bot]", type: "Bot" },
+        });
+
+        expect(request).not.toHaveBeenCalled();
+        expect(paginate).not.toHaveBeenCalled();
+      });
+
+      it("documents the trusted author check in the review body", async () => {
+        await deliver({ authorAssociation: "OWNER" });
+
+        expect(request).toHaveBeenCalledOnce();
+
+        const [, parameters] = request.mock.calls[0];
+
+        expect(parameters.body).toContain("**Freigabemodus:** Vertrauenswürdige Autorengruppen");
+
+        expect(parameters.body).toContain(
+          "- [x] Die Repository-Zugehörigkeit des Autors ist zugelassen",
+        );
+      });
+    });
+
+    describe("all author mode", () => {
+      it("continues to approve external human authors", async () => {
+        await deliver({ authorAssociation: "NONE" });
+
+        expect(request).toHaveBeenCalledOnce();
+      });
+
+      it("does not claim that author association was checked", async () => {
+        await deliver();
+
+        expect(request).toHaveBeenCalledOnce();
+
+        const [, parameters] = request.mock.calls[0];
+
+        expect(parameters.body).toContain("**Freigabemodus:** Alle zulässigen Autoren");
+
+        expect(parameters.body).not.toContain(
+          "- [x] Die Repository-Zugehörigkeit des Autors ist zugelassen",
+        );
+      });
     });
   });
 

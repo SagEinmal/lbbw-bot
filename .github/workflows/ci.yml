@@ -33,7 +33,9 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # Run unit tests and enforce minimum coverage thresholds.
+      - name: Run tests with coverage
+        run: npm run test:coverage
       - run: npm run build
       # Fails on known high-severity vulnerabilities in production dependencies.
       - run: npm audit --omit=dev --audit-level=high
@@ -103,15 +105,74 @@ jobs:
             exit 1
           fi
 
-      - name: Smoke test, container refuses to start without WEBHOOK_SECRET
+      - name: Smoke test, container rejects missing webhook secret
         run: |
-          if docker run --rm \
+          output=$(timeout 30s docker run --rm \
             -e APP_ID=1 \
             -e PRIVATE_KEY="$(cat "$RUNNER_TEMP/key.pem")" \
-            "$IMAGE"; then
-            echo "Container started without WEBHOOK_SECRET" >&2
+            "$IMAGE" 2>&1) || exit_code=$?
+
+          if [ "${exit_code:-0}" -ne 1 ]; then
+            echo "Expected exit code 1, got ${exit_code:-0}" >&2
+            echo "$output" >&2
             exit 1
           fi
+
+          if ! grep -Fq \
+            "WEBHOOK_SECRET must be set to a secret value in production." \
+            <<< "$output"; then
+            echo "Expected webhook secret validation error was not found" >&2
+            echo "$output" >&2
+            exit 1
+          fi
+
+          echo "Missing webhook secret correctly rejected"
+
+      - name: Smoke test, container rejects invalid approval configuration
+        run: |
+          assert_invalid_config() {
+            local expected_message="$1"
+            shift
+
+            local output
+            local exit_code=0
+
+            output=$(timeout 30s docker run --rm \
+              -e WEBHOOK_SECRET=ci-config-test \
+              "$@" \
+              "$IMAGE" 2>&1) || exit_code=$?
+
+            if [ "$exit_code" -ne 1 ]; then
+              echo "Expected exit code 1, got $exit_code" >&2
+              echo "$output" >&2
+              return 1
+            fi
+
+            if ! grep -Fq -- "$expected_message" <<< "$output"; then
+              echo "Expected configuration error was not found" >&2
+              echo "$output" >&2
+              return 1
+            fi
+
+            echo "Configuration correctly rejected: $*"
+          }
+
+          assert_invalid_config \
+            'AUTO_APPROVE must be either "true" or "false".' \
+            -e AUTO_APPROVE=yes
+
+          assert_invalid_config \
+            'APPROVE_MODE must be either "all" or "trusted".' \
+            -e APPROVE_MODE=unknown
+
+          assert_invalid_config \
+            'APPROVE_MODE must be either "all" or "trusted".' \
+            -e AUTO_APPROVE=false \
+            -e APPROVE_MODE=unknown
+
+          assert_invalid_config \
+            'AUTO_APPROVE must be either "true" or "false".' \
+            -e AUTO_APPROVE=
 
       # Pin the action to a full commit SHA to reduce supply chain risks.
       # Can also increase the severity to HIGH

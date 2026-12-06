@@ -1,7 +1,8 @@
 import "dotenv/config";
 
 import { run } from "probot";
-import app from "./app.js";
+import { createApp } from "./app.js";
+import { loadApprovalConfig, type ApprovalConfig } from "./config.js";
 
 // Probot silently falls back to the webhook secret "development" when
 // WEBHOOK_SECRET is missing. Anyone who knows that default could then send
@@ -16,7 +17,19 @@ if (process.env.NODE_ENV === "production") {
   }
 }
 
-const server = await run(app);
+// Validate configuration before starting the webhook server.
+let config: ApprovalConfig;
+
+try {
+  config = loadApprovalConfig();
+} catch (error) {
+  const message = error instanceof Error ? error.message : "Unknown configuration error";
+
+  console.error(`Invalid configuration: ${message} Exiting.`);
+  process.exit(1);
+}
+
+const server = await run(createApp(config));
 
 // Probot only stops cleanly on SIGINT (Ctrl+C). `docker stop` and Kubernetes
 // send SIGTERM, and Node running as PID 1 in a container ignores it unless a

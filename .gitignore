@@ -20,3 +20,6 @@ coverage/
 *.db
 *.db-shm
 *.db-wal
+
+# Test coverage reports
+coverage/
