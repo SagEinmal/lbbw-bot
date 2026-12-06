@@ -73,20 +73,8 @@ export function registerPullRequestHandler(probot: Probot): void {
     } catch (error) {
       const status = getErrorStatus(error);
 
-      // 422 is a rejection of the request itself, for example when the bot
-      // would approve its own pull request. Repeating it can never succeed,
-      // so it is logged and the delivery counts as handled.
-      if (status === 422) {
-        probot.log.warn(
-          { pullRequestNumber: pullRequest.number, status, err: error },
-          "GitHub rejected the approval; not retrying",
-        );
-        return;
-      }
-
-      // Everything else (5xx, rate limit, missing permission, network) is
-      // logged and rethrown. Probot then answers the webhook with a failure,
-      // GitHub shows the delivery as failed, and it can be redelivered.
+      // Log and rethrow API failures so unsuccessful approvals remain visible
+      // as failed webhook deliveries and can be manually redelivered.
       probot.log.error(
         { pullRequestNumber: pullRequest.number, status, err: error },
         "Failed to approve pull request",

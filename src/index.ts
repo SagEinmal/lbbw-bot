@@ -10,7 +10,7 @@ import app from "./app.js";
 if (process.env.NODE_ENV === "production") {
   const secret = process.env.WEBHOOK_SECRET;
 
-  if (!secret || secret === "development") {
+  if (!secret?.trim() || secret.trim() === "development") {
     console.error("WEBHOOK_SECRET must be set to a secret value in production. Exiting.");
     process.exit(1);
   }

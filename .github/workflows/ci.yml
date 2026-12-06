@@ -24,8 +24,8 @@ jobs:
     name: Lint, test, build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
@@ -46,12 +46,12 @@ jobs:
       contents: read
       packages: write # needed to push to ghcr.io; unused on pull requests
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Image metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
@@ -59,15 +59,15 @@ jobs:
             type=semver,pattern={{version}}
             type=sha
 
-      # Build once and load into the local Docker daemon to test it. Nothing is
-      # pushed here, so a pull request can never publish an image.
+      # Build the image once and load it into the local Docker daemon.
       - name: Build image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           load: true
           push: false
           tags: ${{ env.IMAGE }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -113,10 +113,10 @@ jobs:
             exit 1
           fi
 
-      # Pinned to an immutable release. The action's tags were hijacked in
-      # March 2026, so never use a floating tag or "master" here.
+      # Pin the action to a full commit SHA to reduce supply chain risks.
+      # Can also increase the severity to HIGH
       - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}
           severity: CRITICAL
@@ -125,19 +125,22 @@ jobs:
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Layers come from the cache, so this does not rebuild the image.
-      - name: Publish image (main and version tags only)
+      # Publish the image that passed smoke tests and security scanning.
+      - name: Publish validated image
         if: github.event_name != 'pull_request'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+
+            echo "Publishing $tag"
+            docker tag "$IMAGE" "$tag"
+            docker push "$tag"
+          done <<< "$IMAGE_TAGS"
