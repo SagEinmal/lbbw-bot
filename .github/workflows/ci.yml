@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+# Read-only by default. Only the docker job is allowed to write packages.
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the outdated run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Local image name used for the smoke test and the scan. Never pushed.
+  IMAGE: github-issue-bot:ci
+
+jobs:
+  quality:
+    name: Lint, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Fails on known high-severity vulnerabilities in production dependencies.
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Image (build, smoke test, scan, publish)
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # needed to push to ghcr.io; unused on pull requests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha
+
+      # Build once and load into the local Docker daemon to test it. Nothing is
+      # pushed here, so a pull request can never publish an image.
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test, container starts and answers /ping
+        run: |
+          openssl genrsa -out "$RUNNER_TEMP/key.pem" 2048
+          docker run -d --name bot -p 3000:3000 \
+            -e APP_ID=1 \
+            -e WEBHOOK_SECRET=ci-smoke-test \
+            -e PRIVATE_KEY="$(cat "$RUNNER_TEMP/key.pem")" \
+            "$IMAGE"
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/ping | grep -q PONG; then
+              echo "Container is healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "Container did not become healthy" >&2
+          docker logs bot
+          exit 1
+
+      - name: Smoke test, container stops cleanly on SIGTERM
+        run: |
+          docker stop --time 10 bot
+          exit_code="$(docker inspect --format '{{.State.ExitCode}}' bot)"
+          # 0 = handled SIGTERM; 137 would mean it was killed after the timeout.
+          if [ "$exit_code" != "0" ]; then
+            echo "Expected exit code 0, got $exit_code" >&2
+            docker logs bot
+            exit 1
+          fi
+
+      - name: Smoke test, container refuses to start without WEBHOOK_SECRET
+        run: |
+          if docker run --rm \
+            -e APP_ID=1 \
+            -e PRIVATE_KEY="$(cat "$RUNNER_TEMP/key.pem")" \
+            "$IMAGE"; then
+            echo "Container started without WEBHOOK_SECRET" >&2
+            exit 1
+          fi
+
+      # Pinned to an immutable release. The action's tags were hijacked in
+      # March 2026, so never use a floating tag or "master" here.
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Layers come from the cache, so this does not rebuild the image.
+      - name: Publish image (main and version tags only)
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
