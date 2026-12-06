@@ -1,10 +1,29 @@
+# Dependencies and build artifacts
 node_modules
 dist
 coverage
+
+# Version control and CI
 .git
 .github
-.env
-*.pem
+.gitignore
+
+# Environment files
+**/.env
+**/.env.*
+
+# Private keys
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+
+# Local databases
+**/*.db
+**/*.db-shm
+**/*.db-wal
+
+# Tests and documentation
 tests
 docs
 *.md
