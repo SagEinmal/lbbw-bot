@@ -79,3 +79,5 @@ GitHub Actions prüft den Code, baut das Image einmal, führt Smoke Tests und ei
 - [Design decisions](docs/DESIGN_DECISIONS.md): Annahmen, Abwägungen und Grenzen.
 
 Windows ist die primäre lokale Testumgebung. Die Anwendung läuft in einem Linux-Container und die CI unter Ubuntu. Weitere Host-Plattformen sind möglich, wurden aber nicht ausdrücklich validiert. Der Betrieb ist auf eine Bot-Instanz ausgelegt.
+
+Das ist ein Test commit für den PR Merge.
